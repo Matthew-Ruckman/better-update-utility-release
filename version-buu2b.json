@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "downloadUrl": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v2b-1.0.0/BUU-2b-Setup-1.0.0.exe",
-  "url": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v2b-1.0.0/BUU-2b-Setup-1.0.0.exe",
+  "version": "1.0.1",
+  "downloadUrl": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v2b-1.0.1/BUU-2b-Setup-1.0.0.exe",
+  "url": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v2b-1.0.1/BUU-2b-Setup-1.0.0.exe",
   "notes": "BUU 2b - supervised single-session PestPac tool. You sign in by hand; it alerts you when a login is needed."
 }
