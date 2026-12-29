@@ -1,0 +1,287 @@
+{
+  "version": "1.1",
+  "name": "Canceled Setup Upload-flow",
+  "runMode": "per-row",
+  "automation": false,
+  "poolSettings": {
+    "maxWorkers": 12,
+    "startWorkers": 2,
+    "hwSlider": 4,
+    "ppSlider": 4,
+    "evalMin": 2,
+    "elastic": true,
+    "diag": true,
+    "diagCap": 10,
+    "startMode": "step"
+  },
+  "setupFlowId": null,
+  "teardownFlowId": null,
+  "steps": [
+    {
+      "id": 1,
+      "type": "navigate",
+      "url": "{{Create Setup Url}}",
+      "waitAfter": "load",
+      "open": false
+    },
+    {
+      "id": 2,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "value": "{{Service Code}}",
+      "selector": "input[name=\"ServiceCode1\"]",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 3,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"UnitPrice1\"]",
+      "value": "{{Price}}",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 15,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Schedule\"]",
+      "value": "{{Schedule}}",
+      "pressAfter": "Tab"
+    },
+    {
+      "id": 8,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "uncheck",
+      "waitType": "fixed",
+      "selector": "input[name=\"Active\"]"
+    },
+    {
+      "id": 4,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"StartDate\"]",
+      "value": "{{Start Date}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 6,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"CancelDate\"]",
+      "value": "{{Cancel Date}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 7,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"CancelReason\"]",
+      "value": "{{Cancel Reason}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 10,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Duration\"]",
+      "value": "{{Druation}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 9,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Source\"]",
+      "value": "{{Source}}",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 16,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"LastGeneratedDate\"]",
+      "value": "{{Last Gen}}"
+    },
+    {
+      "id": 11,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Tech1\"]",
+      "value": "{{Tech 1}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 12,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Tech4\"]",
+      "value": "{{Sales 1}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 13,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "textarea[name=\"Comment\"]",
+      "value": "{{Service Instructions}}"
+    },
+    {
+      "id": 17,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip1\"]",
+      "condCol": "{{Jan}}"
+    },
+    {
+      "id": 18,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip2\"]",
+      "condCol": "{{Feb}}"
+    },
+    {
+      "id": 19,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip3\"]",
+      "condCol": "{{Mar}}"
+    },
+    {
+      "id": 20,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip4\"]",
+      "condCol": "{{Apr}}"
+    },
+    {
+      "id": 21,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip5\"]",
+      "condCol": "{{May}}"
+    },
+    {
+      "id": 22,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip6\"]",
+      "condCol": "{{Jun}}"
+    },
+    {
+      "id": 23,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip7\"]",
+      "condCol": "{{Jul}}"
+    },
+    {
+      "id": 24,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip8\"]",
+      "condCol": "{{Aug}}"
+    },
+    {
+      "id": 25,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip9\"]",
+      "condCol": "{{Sep}}"
+    },
+    {
+      "id": 26,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip10\"]",
+      "condCol": "{{Oct}}"
+    },
+    {
+      "id": 27,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip11\"]",
+      "condCol": "{{Nov}}"
+    },
+    {
+      "id": 28,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "conditional",
+      "waitType": "fixed",
+      "selector": "input[name=\"Skip12\"]",
+      "condCol": "{{Dec}}"
+    },
+    {
+      "id": 14,
+      "type": "click",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "after": "element",
+      "selector": "button[name=\"butAdd\"]",
+      "afterSelector": "button[name=\"butHistoryShow\"]"
+    }
+  ],
+  "config": {
+    "rowDelayMin": "0",
+    "rowDelayMax": "0",
+    "errHandle": "retry",
+    "selectorTimeout": "30",
+    "pageLoadMode": "domcontentloaded",
+    "retryCount": "2",
+    "reauthInterval": "120",
+    "flowNotes": "",
+    "headless": false
+  },
+  "lastGoodWorkers": 1
+}

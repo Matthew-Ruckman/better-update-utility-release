@@ -1,0 +1,42 @@
+{
+  "version": "1.1",
+  "name": "Cancelation Scrape-flow",
+  "runMode": "per-row",
+  "automation": false,
+  "poolSettings": {
+    "maxWorkers": 1,
+    "startWorkers": 1,
+    "hwSlider": 4,
+    "ppSlider": 4,
+    "evalMin": 2,
+    "elastic": false,
+    "diag": true,
+    "diagCap": 10,
+    "startMode": "run-all"
+  },
+  "setupFlowId": null,
+  "teardownFlowId": null,
+  "steps": [
+    {
+      "id": 2,
+      "type": "fieldwork-cancel-scrape",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "acctCol": "{{Account Number}}",
+      "url": "https://app.fieldworkhq.com/customers/{{Account Number}}/service_locations/{{Location #}}#tab=history",
+      "locCol": "{{Location #}}"
+    }
+  ],
+  "config": {
+    "rowDelayMin": "0",
+    "rowDelayMax": "0",
+    "errHandle": "skip",
+    "selectorTimeout": "30",
+    "pageLoadMode": "domcontentloaded",
+    "retryCount": "0",
+    "reauthInterval": "120",
+    "flowNotes": "",
+    "headless": false
+  }
+}
