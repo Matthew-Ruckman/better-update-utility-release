@@ -1,0 +1,93 @@
+{
+  "version": "1.1",
+  "name": "Add Billing Note URL-flow",
+  "runMode": "per-row",
+  "automation": false,
+  "poolSettings": {
+    "maxWorkers": 20,
+    "startWorkers": 5,
+    "hwSlider": 4,
+    "ppSlider": 4,
+    "evalMin": 2,
+    "elastic": false,
+    "diag": false,
+    "diagCap": 10,
+    "startMode": "run-all"
+  },
+  "setupFlowId": null,
+  "teardownFlowId": null,
+  "steps": [
+    {
+      "id": 1,
+      "type": "navigate",
+      "url": "{{URL}}",
+      "waitAfter": "load",
+      "open": true,
+      "dialogAccept": true,
+      "dialogDecline": false
+    },
+    {
+      "id": 2,
+      "type": "click",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "button[name=\"butNotes\"]",
+      "waitFor": "button[name=\"butAdd\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
+    },
+    {
+      "id": 3,
+      "type": "click",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "button[name=\"butAdd\"]",
+      "waitFor": "button[name=\"butSaveNote\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
+    },
+    {
+      "id": 5,
+      "type": "type",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "textarea[name=\"Note\"]",
+      "value": "{{Note}}"
+    },
+    {
+      "id": 9,
+      "type": "type",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "value": "BILLG/COLL",
+      "selector": "input[name=\"NoteCode\"]"
+    },
+    {
+      "id": 6,
+      "type": "click",
+      "open": true,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "button[name=\"butSaveNote\"]",
+      "waitFor": "button[name=\"butAdd\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
+    }
+  ],
+  "config": {
+    "rowDelayMin": "0",
+    "rowDelayMax": "0",
+    "errHandle": "skip",
+    "selectorTimeout": "30",
+    "pageLoadMode": "domcontentloaded",
+    "retryCount": "0",
+    "reauthInterval": "120",
+    "flowNotes": "",
+    "headless": false
+  },
+  "lastGoodWorkers": 6
+}

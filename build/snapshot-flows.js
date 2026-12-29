@@ -14,7 +14,10 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'C:\\BUU\\flows';
+// 3.2.6: the packaged app's data root moved to C:\BUU-Data (main.js buuRoot); the old
+// C:\BUU\flows path no longer exists, so 3.2.x builds shipped an empty bundle. Prefer
+// C:\BUU-Data\flows, fall back to the legacy path.
+const SRC = fs.existsSync('C:\\BUU-Data\\flows') ? 'C:\\BUU-Data\\flows' : 'C:\\BUU\\flows';
 const DST = path.join(__dirname, '..', 'flows-bundle');
 fs.rmSync(DST, { recursive: true, force: true });
 fs.mkdirSync(DST, { recursive: true });

@@ -2,6 +2,18 @@
   "version": "1.1",
   "name": "Open Empty Batch-flow",
   "runMode": "once",
+  "automation": false,
+  "poolSettings": {
+    "maxWorkers": 20,
+    "startWorkers": 9,
+    "hwSlider": 4,
+    "ppSlider": 4,
+    "evalMin": 2,
+    "elastic": false,
+    "diag": false,
+    "diagCap": 10,
+    "startMode": "run-all"
+  },
   "setupFlowId": null,
   "teardownFlowId": null,
   "steps": [
@@ -10,7 +22,9 @@
       "type": "navigate",
       "url": "https://app.pestpac.com/location/detail.asp?LocationID=1263957",
       "waitAfter": "load",
-      "open": true
+      "open": true,
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 2,
@@ -19,7 +33,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butOrder\"]",
-      "waitFor": "button[name=\"butSave\"]"
+      "waitFor": "button[name=\"butSave\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 3,
@@ -37,7 +53,7 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "input[name=\"WorkDate\"]",
-      "value": "06/30/2026"
+      "value": "{{TODAY}}"
     },
     {
       "id": 7,
@@ -67,20 +83,15 @@
       "value": "BILLING"
     },
     {
-      "id": 17,
-      "type": "dialog",
-      "open": true,
-      "checkAction": "check",
-      "waitType": "fixed"
-    },
-    {
       "id": 12,
       "type": "click",
       "open": true,
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butSave\"]",
-      "waitFor": ""
+      "waitFor": "",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 13,
@@ -89,14 +100,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butCancel\"]",
-      "waitFor": "button[name=\"butPost\"]"
-    },
-    {
-      "id": 18,
-      "type": "dialog",
-      "open": true,
-      "checkAction": "check",
-      "waitType": "fixed"
+      "waitFor": "button[name=\"butPost\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 14,
@@ -105,7 +111,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butPost\"]",
-      "waitFor": ""
+      "waitFor": "",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 29,
@@ -113,7 +121,9 @@
       "open": true,
       "checkAction": "check",
       "waitType": "fixed",
-      "selector": "button[name=\"PostNew\"]"
+      "selector": "button[name=\"PostNew\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 15,
@@ -121,14 +131,9 @@
       "open": true,
       "checkAction": "check",
       "waitType": "fixed",
-      "selector": "input[name=\"Post1\"]"
-    },
-    {
-      "id": 23,
-      "type": "dialog",
-      "open": true,
-      "checkAction": "check",
-      "waitType": "fixed"
+      "selector": "input[name=\"Post1\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 30,
@@ -136,7 +141,9 @@
       "open": true,
       "checkAction": "check",
       "waitType": "fixed",
-      "selector": "button[name=\"butPost\"]"
+      "selector": "button[name=\"butPost\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 19,
@@ -154,7 +161,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butSearch\"]",
-      "waitFor": "button[name=\"butSelAll\"]"
+      "waitFor": "button[name=\"butSelAll\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 21,
@@ -162,14 +171,9 @@
       "open": true,
       "checkAction": "uncheck",
       "waitType": "fixed",
-      "selector": "input[name=\"Post1\"]"
-    },
-    {
-      "id": 31,
-      "type": "dialog",
-      "open": true,
-      "checkAction": "check",
-      "waitType": "fixed"
+      "selector": "input[name=\"Post1\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 22,
@@ -178,7 +182,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butPost\"]",
-      "waitFor": ""
+      "waitFor": "",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 24,
@@ -186,7 +192,9 @@
       "open": true,
       "checkAction": "check",
       "waitType": "fixed",
-      "url": "https://app.pestpac.com/location/detail.asp?LocationID=1263957"
+      "url": "https://app.pestpac.com/location/detail.asp?LocationID=1263957",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 25,
@@ -195,14 +203,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "xpath=//tr[.//span[text()='BALFWD']]",
-      "waitFor": "button[name=\"butDelete\"]"
-    },
-    {
-      "id": 26,
-      "type": "dialog",
-      "open": true,
-      "checkAction": "check",
-      "waitType": "fixed"
+      "waitFor": "button[name=\"butDelete\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     },
     {
       "id": 27,
@@ -211,7 +214,9 @@
       "checkAction": "check",
       "waitType": "fixed",
       "selector": "button[name=\"butDelete\"]",
-      "waitFor": "button[name=\"butHistoryShow\"]"
+      "waitFor": "button[name=\"butHistoryShow\"]",
+      "dialogAccept": true,
+      "dialogDecline": false
     }
   ],
   "config": {
@@ -221,7 +226,6 @@
     "selectorTimeout": "30",
     "pageLoadMode": "domcontentloaded",
     "retryCount": "2",
-    "breakerThreshold": "20",
     "reauthInterval": "120",
     "flowNotes": "",
     "headless": false

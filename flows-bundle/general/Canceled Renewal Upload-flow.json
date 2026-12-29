@@ -1,0 +1,170 @@
+{
+  "version": "1.1",
+  "name": "Canceled Renewal Upload-flow",
+  "runMode": "per-row",
+  "automation": false,
+  "poolSettings": {
+    "maxWorkers": 12,
+    "startWorkers": 2,
+    "hwSlider": 4,
+    "ppSlider": 4,
+    "evalMin": 2,
+    "elastic": true,
+    "diag": true,
+    "diagCap": 10,
+    "startMode": "step"
+  },
+  "setupFlowId": null,
+  "teardownFlowId": null,
+  "steps": [
+    {
+      "id": 1,
+      "type": "navigate",
+      "url": "{{Create Setup Url}}",
+      "waitAfter": "load",
+      "open": false
+    },
+    {
+      "id": 2,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "value": "{{Service Code}}",
+      "selector": "input[name=\"ServiceCode1\"]",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 3,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"UnitPrice1\"]",
+      "value": "{{Price}}",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 4,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"StartDate\"]",
+      "value": "{{Start Date}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 5,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "value": "{{Renewal Date}}",
+      "selector": "input[name=\"RenewalDate\"]",
+      "pressAfter": ""
+    },
+    {
+      "id": 6,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"CancelDate\"]",
+      "value": "{{Cancel Date}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 7,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"CancelReason\"]",
+      "value": "{{Cancel Reason}}",
+      "pressAfter": "Tab"
+    },
+    {
+      "id": 8,
+      "type": "checkbox",
+      "open": false,
+      "checkAction": "uncheck",
+      "waitType": "fixed",
+      "selector": "input[name=\"Active\"]"
+    },
+    {
+      "id": 10,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Duration\"]",
+      "value": "{{Druation}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 9,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Source\"]",
+      "value": "{{Source}}",
+      "pressAfter": "",
+      "findByText": false
+    },
+    {
+      "id": 11,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Tech1\"]",
+      "value": "{{Tech 1}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 12,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "input[name=\"Tech4\"]",
+      "value": "{{Sales 1}}",
+      "pressAfter": ""
+    },
+    {
+      "id": 13,
+      "type": "type",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "selector": "textarea[name=\"Comment\"]",
+      "value": "{{Service Instructions}}"
+    },
+    {
+      "id": 14,
+      "type": "click",
+      "open": false,
+      "checkAction": "check",
+      "waitType": "fixed",
+      "after": "element",
+      "selector": "button[name=\"butAdd\"]",
+      "afterSelector": "button[name=\"butHistoryShow\"]"
+    }
+  ],
+  "config": {
+    "rowDelayMin": "0",
+    "rowDelayMax": "0",
+    "errHandle": "retry",
+    "selectorTimeout": "30",
+    "pageLoadMode": "domcontentloaded",
+    "retryCount": "2",
+    "reauthInterval": "120",
+    "flowNotes": "",
+    "headless": false
+  },
+  "lastGoodWorkers": 2
+}

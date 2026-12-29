@@ -32,14 +32,62 @@ async function loginToPestPac(page, creds){
   await page.fill('input[name="uid"]',creds.companyKey||'');
   try{ await page.waitForSelector('.MuiBackdrop-root',{state:'hidden',timeout:12000}); }catch(e){}
   try{ await page.click('button[data-testid="CompanyKeyForm-loginBtn"]',{timeout:15000}); }catch(e){ await page.click('button[data-testid="CompanyKeyForm-loginBtn"]',{force:true}); }
-  await page.waitForSelector('input[name="username"]',{timeout:15000});
-  await page.fill('input[name="username"]',creds.username||'');
-  await page.fill('input[name="password"]',creds.password||'');
-  try{ await page.waitForSelector('.MuiBackdrop-root',{state:'hidden',timeout:12000}); }catch(e){}
-  try{ await page.click('button[data-testid="loginBtn"]',{timeout:15000}); }
-  catch(e){ try{ await page.click('button[data-testid="loginBtn"]',{force:true,timeout:8000}); }
-            catch(_){ try{ await page.click('button[data-testid="LoginForm-loginBtn"]',{force:true,timeout:8000}); }catch(__){} } }
-  await page.waitForSelector('a[href*="AutoLogin"]',{timeout:30000});
+  // 3.2.6: PestPac moved sign-in to WorkWave ID (Dec 2026, PestPac v2026.345). After the
+  // company key, Continue now redirects to id.workwave.com (Cognito hosted UI): EMAIL +
+  // password + a plain submit "Sign in" button. If WorkWave remembers this browser it can
+  // skip its page and land straight in the app. The old same-page PestPac username form is
+  // kept as a fallback. Success check is unchanged: a[href*="AutoLogin"] (confirmed present
+  // after the new login, 2026-12-29).
+  const _state = await _pestpacPostKeyState(page, 30000);
+  if(_state==='workwave'){
+    if(!/@/.test(String(creds.username||''))){
+      throw new Error('PestPac now signs in with your WorkWave email. Edit this BUU profile and set Username to your WorkWave sign-in email.');
+    }
+    await page.fill('input[name="username"]',creds.username||'');
+    await page.fill('input[name="password"]',creds.password||'');
+    try{ await page.click('button[type="submit"]:has-text("Sign in")',{timeout:10000}); }
+    catch(e){ await page.press('input[name="password"]','Enter'); }
+  } else if(_state==='legacy'){
+    await page.fill('input[name="username"]',creds.username||'');
+    await page.fill('input[name="password"]',creds.password||'');
+    try{ await page.waitForSelector('.MuiBackdrop-root',{state:'hidden',timeout:12000}); }catch(e){}
+    try{ await page.click('button[data-testid="loginBtn"]',{timeout:15000}); }
+    catch(e){ try{ await page.click('button[data-testid="loginBtn"]',{force:true,timeout:8000}); }
+              catch(_){ try{ await page.click('button[data-testid="LoginForm-loginBtn"]',{force:true,timeout:8000}); }catch(__){} } }
+  } else if(_state!=='app'){
+    throw new Error('PestPac login: no sign-in form appeared after the company key (page: '+_safeUrl(page)+')');
+  }
+  try{ await page.waitForSelector('a[href*="AutoLogin"]',{timeout:45000}); }
+  catch(e){
+    // Surface WorkWave's own error text (wrong password, locked account, extra verification)
+    // instead of a bare selector timeout.
+    let msg='';
+    if(/id\.workwave\.com/i.test(_safeUrl(page))){
+      try{ msg = await page.evaluate(()=>{ const el=document.querySelector('[role="alert"], [class*="alert"], [class*="error"]'); return el ? (el.innerText||'').trim().slice(0,200) : ''; }); }catch(_){}
+      throw new Error('PestPac login: still on the WorkWave sign-in page'+(msg?' - '+msg:'')+'. Check the profile email/password, or WorkWave may be asking for extra verification.');
+    }
+    throw e;
+  }
+}
+
+function _safeUrl(page){ try{ return page.url(); }catch(e){ return '(url unavailable)'; } }
+
+// 3.2.6: after Continue on the company-key form, poll until we can tell where PestPac sent
+// us. Returns 'workwave' (WorkWave ID sign-in form), 'legacy' (old PestPac username form on
+// login.pestpac.com), 'app' (already signed in - WorkWave remembered the browser), or
+// 'unknown' on timeout.
+async function _pestpacPostKeyState(page, timeoutMs){
+  const end = Date.now() + (timeoutMs||30000);
+  while(Date.now() < end){
+    const u = _safeUrl(page);
+    try{
+      if(/id\.workwave\.com/i.test(u) && await page.$('input[name="password"]') && await page.isVisible('input[name="username"]')) return 'workwave';
+      if(/login\.pestpac\.com/i.test(u) && await page.$('input[name="username"]') && await page.isVisible('input[name="username"]')) return 'legacy';
+      if(/app\.pestpac\.com/i.test(u) && !/Mode=Login/i.test(u) && await page.$('a[href*="AutoLogin"]')) return 'app';
+    }catch(e){ /* navigation in flight - keep polling */ }
+    try{ await page.waitForTimeout(300); }catch(e){}
+  }
+  return 'unknown';
 }
 
 // ── VERIFIED LOGOUT ──────────────────────────────────────────────────────────
@@ -56,6 +104,7 @@ async function _pestpacSessionDead(page){
   try{ await page.goto('https://app.pestpac.com/search/default.asp',{waitUntil:'domcontentloaded',timeout:8000}); }catch(e){}
   try{
     if(/login\.pestpac\.com/i.test(page.url())) return true;
+    if(/id\.workwave\.com/i.test(page.url())) return true; // 3.2.6: WorkWave ID sign-in
     if(await page.$('input[name="uid"]')) return true;
     if(await page.$('input[name="username"]')) return true;
   }catch(e){}
@@ -129,6 +178,7 @@ async function isLoginScreen(page, platform){
     const _plat = platform || 'pestpac';
     const _u = page.url();
     if(/login\.pestpac\.com/i.test(_u)) return true;
+    if(_plat==='pestpac' && /id\.workwave\.com/i.test(_u)) return true; // 3.2.6: WorkWave ID sign-in
     if(_plat==='frankware' && /\/login/i.test(_u)) return true;
     if(_plat==='fieldwork' && /\/sign_in\b/i.test(_u)) return true;
     if(_plat==='fieldwork' && await page.$('#sign-in-password')) return true;

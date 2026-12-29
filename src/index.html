@@ -1039,7 +1039,7 @@ textarea { resize: vertical; min-height: 60px; }
     </div>
     <div class="row">
       <div class="fg" id="pCompanyKeyGroup"><label>Company key (6 characters)</label><input type="password" id="pCompanyKey" placeholder="••••••" maxlength="6" autocomplete="off"/></div>
-      <div class="fg"><label>Username</label><input type="text" id="pUsername" placeholder="Your PestPac username" autocomplete="off"/></div>
+      <div class="fg"><label>Username</label><input type="text" id="pUsername" placeholder="PestPac: your WorkWave sign-in email" autocomplete="off"/></div>
       <div class="fg"><label>Password</label><input type="password" id="pPassword" placeholder="••••••••" autocomplete="off"/></div>
     </div>
     <div class="btn-row">
@@ -2508,6 +2508,10 @@ async function poolStageCurrent(){
     setupFlowId: _setupFlowId, teardownFlowId: _teardownFlowId,
     errHandle: (document.getElementById('errHandle')||{}).value || 'retry',
     resumeFromRow: _resumeFromRow,
+    // 3.2.6 (BUG-1): these two Run-screen settings were never sent, so every run used
+    // retryCount 2 and reauthIntervalMin 0 (proactive re-login OFF) whatever the UI said.
+    retryCount: (document.getElementById('retryCount')||{}).value,
+    reauthIntervalMin: (document.getElementById('reauthInterval')||{}).value,
   });
   if(res && res.ok===false){ alert('Could not stage job: '+(res.error||'unknown')); return false; }
   if(res && res.startRow && res.startRow > 1){
