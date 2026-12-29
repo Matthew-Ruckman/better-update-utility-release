@@ -1179,7 +1179,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         updInfo = info;
         document.getElementById('updBanner').classList.add('show');
         document.getElementById('updTitle').textContent = 'Update available — v' + info.version;
-        document.getElementById('updSub').textContent = 'Click Install to download and apply.';
+        document.getElementById('updSub').textContent = 'Click Install. BUU will close, update, and reopen on its own (about a minute).';
       });
       API.onUpdateProgress(p => {
         document.getElementById('updPg').classList.add('show');
@@ -3374,7 +3374,27 @@ async function applyLoadedFlow(data){
 
 function openFlowsFolder(){if(API.openFlowsFolder)API.openFlowsFolder();}
 async function checkUpdates(){if(API.checkForUpdates)await API.checkForUpdates();else alert('Update checks only work in the desktop app.');}
-async function doUpdate(){if(!updInfo||!API.installUpdate)return;document.getElementById('updBtn').disabled=true;const r=await API.installUpdate({downloadUrl:updInfo.downloadUrl});if(!r.ok)alert('Update failed: '+r.error);}
+async function doUpdate(){if(!updInfo||!API.installUpdate)return;document.getElementById('updBtn').disabled=true;const r=await API.installUpdate({downloadUrl:updInfo.downloadUrl});if(!r.ok)alert('Update failed: '+r.error);else showUpdateInstalling();}
+// 3.2.10: the download is done and the installer is taking over. Say so, full-window, for the
+// few seconds before BUU closes - the 2026-12-29 "it didn't update" report was BUU being
+// reopened by hand during the silent install because nothing said one was running.
+function showUpdateInstalling(){
+  try{
+    document.getElementById('updTitle').textContent='Installing update...';
+    document.getElementById('updSub').textContent='BUU will close and reopen on its own in about a minute.';
+    if(document.getElementById('updInstallOverlay'))return;
+    const o=document.createElement('div');
+    o.id='updInstallOverlay';
+    o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:rgba(15,15,17,.94);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-family:inherit';
+    const b=document.createElement('div');
+    const h=document.createElement('div');h.style.cssText='font-size:22px;font-weight:700;margin-bottom:12px';h.textContent='Installing update...';
+    const p=document.createElement('div');p.style.cssText='font-size:14px;line-height:1.7;opacity:.9';
+    p.appendChild(document.createTextNode('BUU will close and reopen on its own in about a minute.'));
+    p.appendChild(document.createElement('br'));
+    p.appendChild(document.createTextNode('You do not need to do anything - please do not reopen it yourself.'));
+    b.appendChild(h);b.appendChild(p);o.appendChild(b);document.body.appendChild(o);
+  }catch(e){}
+}
 // v1.3.0 Item 4: toolbar Run button serves double duty. When idle with a previous log
 // and the Run gate-conditions aren't met (no flow/profile/spreadsheet loaded), the button
 // becomes "Open last log" instead of sitting disabled and gray. When the Run conditions

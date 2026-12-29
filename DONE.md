@@ -3,6 +3,26 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.10 — 2026-12-29
+
+- **The update no longer looks dead while it installs.** 3.2.8 -> 3.2.9 installed correctly
+  (helper started, installer exit 0, BUU relaunched 44s after it closed), but those 44s had
+  nothing on screen, so BUU was reopened by hand: the old version came up and offered the same
+  update again ("same deal"). Now:
+  - The update helper shows a small always-on-top "Updating BUU..." window from before BUU
+    closes until BUU's window is back. It runs on its own thread, because Start-Process blocks
+    while Defender scans a never-seen exe (measured 11-21s) and would freeze it otherwise.
+    Falls back to a non-silent install if the window can't be created.
+  - BUU quits only once that window is up (marker file, 6s cap) and shows a full-window
+    "Installing update..." message in the meantime.
+  - Opening BUU by hand mid-install shows "BUU is installing an update" and exits (marker +
+    live helper PID; fails open, 5 min cap) instead of starting the old version.
+  - The installer ignores a bare `/S` (shows its progress window, starts BUU at the end) unless
+    `--buu-quiet` is also passed. This is what makes the 3.2.8/3.2.9 -> 3.2.10 hop visible;
+    the 3.2.10+ helper passes `/S --buu-quiet` under its own window.
+  - Tested off-screen against stand-in exes: normal, no-window fallback, window-thread failure,
+    installer failure; guard and notice logic unit-tested. Not yet run as a real update.
+
 ## 3.2.9 — 2026-12-29
 
 - **Updater test release.** No functional change; exists to prove the 3.2.8 in-app update

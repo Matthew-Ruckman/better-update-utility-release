@@ -7,7 +7,7 @@ const { execFile, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 
-const CURRENT_VERSION = '3.2.9';
+const CURRENT_VERSION = '3.2.10';
 const SERVICE_NAME = 'BUU2';
 // v2.0.0: BUU 2.0 is a SEPARATE installed app from BUU Legacy. It must not share data with
 // Legacy — different credentials store, checkpoints, logs, config. We force a distinct
@@ -1419,24 +1419,109 @@ ipcMain.handle('install-update', async (_, { downloadUrl }) => {
     const appExe = process.execPath;
     const logPath = path.join(updateDir, 'update.log');
     const helperPath = path.join(updateDir, 'buu-apply-update.ps1');
+    // 3.2.10: the helper writes this marker (with its own PID) once its progress window is up, and
+    // deletes it when the install is over. BUU uses it twice: here, to quit only after the window
+    // exists; and at startup (_updateBeingApplied), so opening BUU by hand mid-install says
+    // "updating" instead of starting the old version and offering the same update again.
+    const markerPath = path.join(updateDir, 'update-in-progress.json');
+    try { fs.unlinkSync(markerPath); } catch (e) {} // never trust a leftover
     const psEsc = (s) => String(s).replace(/'/g, "''"); // escape single quotes for PS literals
     const helper = [
       "$ErrorActionPreference = 'SilentlyContinue'",
       "$log = '" + psEsc(logPath) + "'",
+      "$marker = '" + psEsc(markerPath) + "'",
       "function L($m){ Add-Content -LiteralPath $log -Value ('[' + (Get-Date).ToString('o') + '] helper: ' + $m) }",
-      "L 'started; waiting for BUU to exit'",
+      "L 'started'",
+      // 3.2.10: PROGRESS WINDOW. The install runs with BUU closed and, until now, nothing on
+      // screen: ~45s on the main rig, part of it Defender holding the brand-new installer before
+      // it even starts. It looked dead, BUU got reopened by hand, and the old version came up
+      // offering the same update again (2026-12-29). The helper now shows a small always-on-top
+      // window from before BUU closes until BUU is back.
+      //  - The window lives on its OWN thread (STA runspace + Application.Run) and is driven
+      //    through a synchronized hashtable polled by a WinForms timer. Start-Process blocks for
+      //    the whole Defender scan (measured 21s on a never-seen exe); on the same thread the
+      //    window would freeze and Windows would title it "Not Responding".
+      //  - All of it is inside try/catch: if it cannot be created (locked-down PowerShell) the
+      //    update still runs, and the installer is started non-silent so ITS window shows.
+      //  - Keep this script pure ASCII.
+      "$sync = @{ Text = \"Updating BUU...`r`n`r`nThis takes about a minute. BUU will reopen on its own.\"; Close = $false; Up = $false; Err = '' }",
+      "$ui = $null",
+      "try {",
+      "  $ErrorActionPreference = 'Stop'",
+      "  $sync = [hashtable]::Synchronized($sync)",
+      "  $rs = [runspacefactory]::CreateRunspace()",
+      "  $rs.ApartmentState = 'STA'",
+      "  $rs.ThreadOptions = 'ReuseThread'",
+      "  $rs.Open()",
+      "  $rs.SessionStateProxy.SetVariable('sync', $sync)",
+      "  $ui = [powershell]::Create()",
+      "  $ui.Runspace = $rs",
+      "  [void]$ui.AddScript({",
+      "    try {",
+      "      $ErrorActionPreference = 'Stop'",
+      "      Add-Type -AssemblyName System.Windows.Forms",
+      "      Add-Type -AssemblyName System.Drawing",
+      "      [System.Windows.Forms.Application]::EnableVisualStyles()",
+      "      $form = New-Object System.Windows.Forms.Form",
+      "      $form.Text = 'BUU update'",
+      "      $form.ClientSize = New-Object System.Drawing.Size(440, 124)",
+      "      $form.StartPosition = 'CenterScreen'",
+      "      $form.FormBorderStyle = 'FixedDialog'",
+      "      $form.ControlBox = $false",
+      "      $form.TopMost = $true",
+      "      $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)",
+      "      $label = New-Object System.Windows.Forms.Label",
+      "      $label.SetBounds(20, 16, 400, 62)",
+      "      $label.Text = $sync.Text",
+      "      $bar = New-Object System.Windows.Forms.ProgressBar",
+      "      $bar.SetBounds(20, 88, 400, 16)",
+      "      $bar.Style = 'Marquee'",
+      "      $bar.MarqueeAnimationSpeed = 30",
+      "      $form.Controls.Add($label)",
+      "      $form.Controls.Add($bar)",
+      "      $timer = New-Object System.Windows.Forms.Timer",
+      "      $timer.Interval = 150",
+      "      $timer.Add_Tick({ if ($label.Text -ne $sync.Text) { $label.Text = $sync.Text }; if ($sync.Close) { $timer.Stop(); $form.Close() } })",
+      "      $form.Add_Shown({ $sync.Up = $true })",
+      "      $timer.Start()",
+      "      [System.Windows.Forms.Application]::Run($form)",
+      "    } catch { $sync.Err = $_.Exception.Message }",
+      "  })",
+      "  $uiRun = $ui.BeginInvoke()",
+      "  for ($i = 0; $i -lt 60; $i++) { if ($sync.Up -or $sync.Err -or $uiRun.IsCompleted) { break }; Start-Sleep -Milliseconds 100 }",
+      "  if (-not $sync.Up) { throw ('it did not come up. ' + $sync.Err) }",
+      "} catch { L ('no progress window: ' + $_.Exception.Message); $sync.Close = $true; $ui = $null }",
+      "$ErrorActionPreference = 'SilentlyContinue'",
+      "function Say($t){ $sync.Text = $t }",
+      // The marker: "an update is being applied, by this PID". Written only now, so its
+      // existence also tells BUU the window is up (BUU waits for it before quitting).
+      "Set-Content -LiteralPath $marker -Value ('{\"pid\":' + $PID + '}') -Encoding ASCII",
+      "L 'waiting for BUU to exit'",
       "$deadline = (Get-Date).AddMinutes(2)",
-      "while (Get-Process -Name 'BUU 2.0' -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 400; if ((Get-Date) -gt $deadline) { L 'timeout waiting for exit; proceeding'; break } }",
-      // 3.2.8: installer is per-user now (no admin) - launch it normally, no -Verb RunAs, so a
-      // standard user is never asked for admin credentials. /S = silent one-click install.
-      "L 'launching installer'",
-      "try { $p = Start-Process -FilePath '" + psEsc(tmp) + "' -ArgumentList '/S' -PassThru -Wait; L ('installer exit code=' + $p.ExitCode) } catch { L ('installer launch failed: ' + $_.Exception.Message) }",
-      "L 'relaunching BUU'",
-      "try { Start-Process -FilePath '" + psEsc(appExe) + "' } catch { L ('relaunch failed: ' + $_.Exception.Message) }",
+      "while (Get-Process -Name 'BUU 2.0' -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300; if ((Get-Date) -gt $deadline) { L 'timeout waiting for exit; proceeding'; break } }",
+      // 3.2.8: installer is per-user now (no admin) - launched normally, no -Verb RunAs, so a
+      // standard user is never asked for admin credentials.
+      // 3.2.10: silent (/S --buu-quiet) under our own progress window. If that window could not
+      // be created: non-silent (--updated), so the installer shows its window and starts BUU
+      // itself. The Handle is cached so ExitCode is readable. 10 minute cap on the wait so an
+      // always-on-top window can never be left up forever.
+      "if ($ui) { $instArgs = '/S --buu-quiet' } else { $instArgs = '--updated' }",
+      "L ('launching installer ' + $instArgs)",
+      "$p = $null",
+      "try { $p = Start-Process -FilePath '" + psEsc(tmp) + "' -ArgumentList $instArgs -PassThru -ErrorAction Stop } catch { L ('installer launch failed: ' + $_.Exception.Message) }",
+      "if ($p) { $null = $p.Handle; $cap = (Get-Date).AddMinutes(10); while (-not $p.HasExited) { Start-Sleep -Milliseconds 250; if ((Get-Date) -gt $cap) { break } }; if ($p.HasExited) { L ('installer exit code=' + $p.ExitCode) } else { L 'installer still running after 10 minutes; not waiting any longer' } }",
+      "Remove-Item -LiteralPath $marker -Force",
+      "if ($p -and $p.HasExited -and ($p.ExitCode -ne 0)) { Say ('The update did not finish (installer code ' + $p.ExitCode + \").`r`n`r`nReopening BUU...\"); Start-Sleep -Milliseconds 3500 } else { Say 'Starting BUU...' }",
+      "$up = $false",
+      "if (-not $ui) { for ($i = 0; $i -lt 25; $i++) { if (Get-Process -Name 'BUU 2.0' -ErrorAction SilentlyContinue) { $up = $true; break }; Start-Sleep -Milliseconds 200 } }",
+      "if ($up) { L 'BUU was started by the installer' } else { L 'relaunching BUU'; try { Start-Process -FilePath '" + psEsc(appExe) + "' -ErrorAction Stop } catch { L ('relaunch failed: ' + $_.Exception.Message) } }",
+      // Keep the window until BUU's own window is up (20s cap), so there is never a blank gap.
+      "if ($ui) { for ($i = 0; $i -lt 80; $i++) { if (Get-Process -Name 'BUU 2.0' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { break }; Start-Sleep -Milliseconds 250 }; Start-Sleep -Milliseconds 600; $sync.Close = $true; Start-Sleep -Milliseconds 400 }",
       "L 'done'",
       "",
     ].join("\r\n");
-    try { fs.writeFileSync(helperPath, helper, 'utf8'); } catch (e) { _updLog('failed to write update helper: ' + e.message); }
+    // BOM so Windows PowerShell 5.1 reads the file as UTF-8 (profile paths with non-ASCII letters).
+    try { fs.writeFileSync(helperPath, '\ufeff' + helper, 'utf8'); } catch (e) { _updLog('failed to write update helper: ' + e.message); }
 
     let launched = false, launchErr = '';
     try {
@@ -1469,8 +1554,19 @@ ipcMain.handle('install-update', async (_, { downloadUrl }) => {
       _updLog('LAUNCH FAILED: ' + launchErr + ' — installer left at ' + tmp + '; app NOT quitting');
       return { ok: false, error: 'Downloaded, but could not launch the updater: ' + (launchErr || 'unknown') + '. The installer is saved at ' + tmp };
     }
-    _updLog('update helper launched OK — quitting in 2s so it can install');
-    setTimeout(() => app.quit(), 2000);
+    _updLog('update helper launched OK - quitting once its progress window is up (6s max)');
+    // 3.2.10: don't vanish before the helper's progress window exists, or there is a gap with
+    // nothing on screen. The helper writes the marker right after showing the window, so quit
+    // as soon as the marker appears. Capped at 6s: if the helper could not show a window (or
+    // we came through the openPath fallback) we still quit and let the install proceed.
+    (async () => {
+      const _t0 = Date.now();
+      while (Date.now() - _t0 < 6000) {
+        try { if (fs.existsSync(markerPath)) break; } catch (e) {}
+        await new Promise(r => setTimeout(r, 150));
+      }
+      app.quit();
+    })();
     return { ok: true };
   }
   catch(e) { return { ok: false, error: e.message }; }
@@ -1982,7 +2078,51 @@ function sweepOrphanWorkers() {
   } catch (e) {}
 }
 
+// 3.2.10: UPDATE-IN-PROGRESS GUARD. While the update helper is installing, it keeps
+// <userData>\updates\update-in-progress.json holding its own PID (see install-update). If BUU
+// is opened by hand in that window - which is exactly what happened on 2026-12-29: the old
+// version came up and offered the same update again, so a working update looked broken - say
+// "updating" and get out of the way instead of starting normally.
+// Fails OPEN on any doubt (no marker, unreadable, older than 5 min, PID gone or not PowerShell)
+// and clears a dead marker, so a crashed helper can never lock BUU out. An instance started by
+// the installer itself carries --updated and is never blocked.
+function _updateBeingApplied() {
+  try {
+    if (!app.isPackaged) return false;
+    if (process.argv.includes('--updated')) return false;
+    const marker = path.join(app.getPath('userData'), 'updates', 'update-in-progress.json');
+    if (!fs.existsSync(marker)) return false;
+    let live = false;
+    try {
+      const m = JSON.parse(fs.readFileSync(marker, 'utf8').replace(/^\uFEFF/, ''));
+      const pid = parseInt(m && m.pid);
+      const ageMs = Date.now() - fs.statSync(marker).mtimeMs;
+      if (pid > 0 && ageMs < 5 * 60 * 1000) {
+        const { execFileSync } = require('child_process');
+        const out = execFileSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+        live = /^"powershell(\.exe)?"/im.test(out);
+      }
+    } catch (e) { live = false; }
+    if (!live) { try { fs.unlinkSync(marker); } catch (e) {} }
+    return live;
+  } catch (e) { return false; }
+}
+function _showUpdatingNoticeAndExit() {
+  // Give up the single-instance lock at once: the real relaunch at the end of the install must
+  // not lose the lock to this notice. And never linger - the helper waits for every "BUU 2.0"
+  // process to be gone before it starts the installer - so the notice closes itself after 8s.
+  try { app.releaseSingleInstanceLock(); } catch (e) {}
+  const bye = () => { try { app.exit(0); } catch (e) {} };
+  const t = setTimeout(bye, 8000);
+  dialog.showMessageBox({
+    type: 'info', buttons: ['OK'], title: 'BUU is updating',
+    message: 'BUU is installing an update.',
+    detail: 'It takes about a minute, and BUU will reopen on its own when it is done. You do not need to do anything.',
+  }).then(() => { clearTimeout(t); bye(); }, () => { clearTimeout(t); bye(); });
+}
+
 app.whenReady().then(() => {
+  if (_updateBeingApplied()) { try { _showUpdatingNoticeAndExit(); } catch (e) { try { app.exit(0); } catch (e2) {} } return; }
   migrateUserDataToDataRoot();
   migrateFlowsIntoFolders();
   sweepOrphanWorkers();

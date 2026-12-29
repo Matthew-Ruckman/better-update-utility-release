@@ -25,6 +25,15 @@
   ; install can never land in %LOCALAPPDATA%\Programs next to the existing C:\BUU copy.
   ; C:\BUU and its files grant Authenticated Users Modify, so no elevation is needed.
   StrCpy $INSTDIR "C:\BUU"
+  ; 3.2.10: never install invisibly unless the caller is showing progress itself.
+  ; The 3.2.8/3.2.9 in-app updaters start us with a bare /S: ~45s with BUU closed and nothing
+  ; on screen, which read as "the update did nothing" (2026-12-29). So a bare /S is turned
+  ; back into a normal one-click install (progress window, BUU started at the end).
+  ; The 3.2.10+ updater shows its own always-on-top progress window and passes --buu-quiet
+  ; alongside /S to keep us silent underneath it.
+  ${StdUtils.TestParameter} $R9 "buu-quiet"
+  StrCmp $R9 "true" +2
+  SetSilent normal
 !macroend
 
 !macro customUnInit
