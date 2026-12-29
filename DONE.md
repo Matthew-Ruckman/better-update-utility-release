@@ -3,6 +3,11 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.9 — 2026-12-29
+
+- **Updater test release.** No functional change; exists to prove the 3.2.8 in-app update
+  path end to end (prompt -> download -> silent per-user install -> relaunch, no admin).
+
 ## 3.2.8 — 2026-12-29
 
 - **No admin needed to install or update.** Matthew's account is a standard user (not in
