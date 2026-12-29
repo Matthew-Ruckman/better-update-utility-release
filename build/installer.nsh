@@ -20,6 +20,11 @@
 ; the app AND its workers (they share the "BUU 2.0.exe" image), without reaching the updater.
 !macro customInit
   nsExec::Exec 'taskkill /F /IM "BUU 2.0.exe"'
+  ; 3.2.8: per-user (no admin) installer. initMultiUser has already run and picked $INSTDIR
+  ; from HKCU InstallLocation (written by preInit); pin it to C:\BUU regardless, so a per-user
+  ; install can never land in %LOCALAPPDATA%\Programs next to the existing C:\BUU copy.
+  ; C:\BUU and its files grant Authenticated Users Modify, so no elevation is needed.
+  StrCpy $INSTDIR "C:\BUU"
 !macroend
 
 !macro customUnInit

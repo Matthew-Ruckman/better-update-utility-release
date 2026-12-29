@@ -7,7 +7,7 @@ const { execFile, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 
-const CURRENT_VERSION = '3.2.7';
+const CURRENT_VERSION = '3.2.8';
 const SERVICE_NAME = 'BUU2';
 // v2.0.0: BUU 2.0 is a SEPARATE installed app from BUU Legacy. It must not share data with
 // Legacy — different credentials store, checkpoints, logs, config. We force a distinct
@@ -1427,8 +1427,10 @@ ipcMain.handle('install-update', async (_, { downloadUrl }) => {
       "L 'started; waiting for BUU to exit'",
       "$deadline = (Get-Date).AddMinutes(2)",
       "while (Get-Process -Name 'BUU 2.0' -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 400; if ((Get-Date) -gt $deadline) { L 'timeout waiting for exit; proceeding'; break } }",
-      "L 'launching installer (elevated)'",
-      "try { $p = Start-Process -FilePath '" + psEsc(tmp) + "' -Verb RunAs -PassThru -Wait; L ('installer exit code=' + $p.ExitCode) } catch { L ('installer launch failed: ' + $_.Exception.Message) }",
+      // 3.2.8: installer is per-user now (no admin) - launch it normally, no -Verb RunAs, so a
+      // standard user is never asked for admin credentials. /S = silent one-click install.
+      "L 'launching installer'",
+      "try { $p = Start-Process -FilePath '" + psEsc(tmp) + "' -ArgumentList '/S' -PassThru -Wait; L ('installer exit code=' + $p.ExitCode) } catch { L ('installer launch failed: ' + $_.Exception.Message) }",
       "L 'relaunching BUU'",
       "try { Start-Process -FilePath '" + psEsc(appExe) + "' } catch { L ('relaunch failed: ' + $_.Exception.Message) }",
       "L 'done'",

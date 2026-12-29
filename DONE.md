@@ -3,6 +3,17 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.8 — 2026-12-29
+
+- **No admin needed to install or update.** Matthew's account is a standard user (not in
+  Administrators), so the per-machine installer demanded admin credentials on every install
+  and the in-app update could never complete. Installer is now per-user (`perMachine:false`)
+  but still pinned to C:\BUU (customInit), which grants Authenticated Users Modify on the
+  folder and every file (verified: all 890 files writable). The update helper runs the
+  installer silently (`/S`) without `-Verb RunAs`. The old HKLM Add/Remove Programs entry
+  (3.2.5, per-machine) stays behind as a cosmetic leftover; the per-user installer doesn't
+  read it, so it never tries to run the old admin uninstaller.
+
 ## 3.2.7 — 2026-12-29
 
 - **In-app update actually installs.** Since 3.2.1 the updater spawned its PowerShell helper
