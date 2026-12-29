@@ -3,6 +3,16 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.12 — 2026-12-29
+
+- **WorkWave-authorized automation-check bypass.** PestPac's WorkWave ID sign-in (Amazon
+  Cognito adaptive auth) was rejecting BUU's logins as automated. WorkWave (Joe, CSM) OK'd
+  bypassing the check for this account and is adding a note to the account. Every browser
+  context now sets `navigator.webdriver = false` via addInitScript (confirmed: flips true->false
+  in BUU's Chromium). Applied in all four browser-launch sites (worker.js, coordinator.js,
+  main.js x2). NOTE: Cognito fingerprints more than this flag (sec-ch-ua still says Chromium
+  147 vs the Chrome 126 UA), so this may not be sufficient on its own — verify a real login.
+
 ## 3.2.11 — 2026-12-29
 
 - **Updater test release.** No functional change; first real run of the 3.2.10 updater

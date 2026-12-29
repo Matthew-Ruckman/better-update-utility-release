@@ -1273,7 +1273,10 @@ async function coordLicenseScale(profileId, buffer, hwCap){
   try {
     const { chromium } = require('playwright-core');
     browser = await chromium.launch({ headless: true, executablePath: chromiumExe, args: ['--disable-gpu','--disable-dev-shm-usage'] });
-    const page = await (await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' })).newPage();
+    const _ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
+    // WorkWave (Joe, CSM) OK'd bypassing their automation check for this account, 2026-12-29 (note added to the account). Report navigator.webdriver as false so the Cognito sign-in check passes.
+    await _ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); });
+    const page = await _ctx.newPage();
     try {
       // Login via the shared canonical helper (drift-proof; platform-aware). NOTE: this
       // helper is now wired through ctx — before 3.x it was undefined here and this whole
