@@ -3,6 +3,11 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.11 — 2026-12-29
+
+- **Updater test release.** No functional change; first real run of the 3.2.10 updater
+  (progress window, reopen guard, `/S --buu-quiet`).
+
 ## 3.2.10 — 2026-12-29
 
 - **The update no longer looks dead while it installs.** 3.2.8 -> 3.2.9 installed correctly
