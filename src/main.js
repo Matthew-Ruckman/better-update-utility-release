@@ -7,7 +7,7 @@ const { execFile, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 
-const CURRENT_VERSION = '3.2.6';
+const CURRENT_VERSION = '3.2.7';
 const SERVICE_NAME = 'BUU2';
 // v2.0.0: BUU 2.0 is a SEPARATE installed app from BUU Legacy. It must not share data with
 // Legacy — different credentials store, checkpoints, logs, config. We force a distinct
@@ -16,7 +16,12 @@ const SERVICE_NAME = 'BUU2';
 // v2.0.0: BUU 2.0 has its OWN update channel so it never cross-wires with Legacy. Legacy
 // reads version.json (1.3.x line); BUU 2.0 reads version-buu2.json (2.x line). The two apps
 // never see each other's updates.
-const VERSION_URL = 'https://raw.githubusercontent.com/EntomoBrandsMR/better-update-utility-release/main/version-buu2.json';
+// 3.2.7: point at the account's current name (Matthew-Ruckman). GitHub only redirects the old
+// EntomoBrandsMR name until someone claims it; if that happens every install stops seeing updates.
+const VERSION_URL = 'https://raw.githubusercontent.com/Matthew-Ruckman/better-update-utility-release/main/version-buu2.json';
+// 3.2.7: fallback source on a different host (api.github.com), served raw. Needs a User-Agent
+// header, which fetchJSON now always sends.
+const VERSION_API_URL = 'https://api.github.com/repos/Matthew-Ruckman/better-update-utility-release/contents/version-buu2.json?ref=main';
 
 let mainWindow;
 // R10 (v3.0.1): module scope on purpose. These were declared inside the single-instance
@@ -1244,10 +1249,13 @@ function fetchJSON(url, redirects) {
     // 3.0.5: 15s timeout — this had NO timeout at all, so a hung socket meant the
     // update check silently never answered (reads as "check fails" with no error).
     // Errors now name the URL so the failure is diagnosable from the dialog alone.
-    const req = (url.startsWith('https') ? https : http).get(url, r => {
+    // 3.2.7: always send a User-Agent (api.github.com rejects requests without one) and ask the
+    // contents API for the raw file instead of its base64 JSON envelope.
+    const _hdrs = { 'User-Agent': 'BUU-2.0/' + CURRENT_VERSION, 'Accept': 'application/vnd.github.raw, application/json' };
+    const req = (url.startsWith('https') ? https : http).get(url, { headers: _hdrs }, r => {
       if ([301,302,307,308].includes(r.statusCode) && r.headers.location) {
         r.resume();
-        return res(fetchJSON(r.headers.location, redirects + 1));
+        return res(fetchJSON(new URL(r.headers.location, url).href, redirects + 1));
       }
       if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' fetching ' + url)); }
       let d = ''; r.on('data', c => d += c);
@@ -1261,11 +1269,11 @@ function downloadFile(url, dest, redirects) {
   redirects = redirects || 0;
   return new Promise((resolve, reject) => {
     if (redirects > 5) return reject(new Error('Too many redirects'));
-    (url.startsWith('https') ? https : http).get(url, r => {
+    (url.startsWith('https') ? https : http).get(url, { headers: { 'User-Agent': 'BUU-2.0/' + CURRENT_VERSION } }, r => {
       // Follow redirects (GitHub release downloads always 302 to a CDN URL)
       if ([301,302,307,308].includes(r.statusCode) && r.headers.location) {
         r.resume();
-        return resolve(downloadFile(r.headers.location, dest, redirects + 1));
+        return resolve(downloadFile(new URL(r.headers.location, url).href, dest, redirects + 1));
       }
       if (r.statusCode !== 200) {
         r.resume();
@@ -1306,21 +1314,28 @@ function _isTransientNetErr(e) {
 }
 async function checkForUpdates(manual) {
   if (VERSION_URL.includes('YOUR_HOST')) { if (manual) _send('update-status', { type: 'not-configured' }); return; }
+  // 3.2.7: the corporate firewall now resets the first ~3-4 connections to a cold host (measured
+  // 2026-12-29), so 3 tries 2s apart gave up before it ever answered and the prompt silently never
+  // appeared. Now: up to 6 rounds with growing waits (~35s worst case), and each round tries raw
+  // first, then the GitHub contents API (different host, same file). Any answer wins.
   let lastErr = null;
-  for (let a = 1; a <= 3; a++) {
-    try {
-      const info = await fetchJSON(VERSION_URL);
-      if (semverGt(info.version, CURRENT_VERSION)) _send('update-available', info);
-      else if (manual) _send('update-status', { type: 'up-to-date', version: CURRENT_VERSION });
-      return;
-    } catch (e) {
-      lastErr = e;
-      if (!_isTransientNetErr(e) || a === 3) break;
-      console.warn('[update] check attempt ' + a + ' failed transiently (' + e.message + ') — retrying in 2s');
-      await new Promise(r => setTimeout(r, 2000));
+  const sources = [VERSION_URL, VERSION_API_URL];
+  for (let a = 1; a <= 6; a++) {
+    for (const src of sources) {
+      try {
+        const info = await fetchJSON(src);
+        if (!info || !info.version) throw new Error('No version field from ' + src);
+        if (semverGt(info.version, CURRENT_VERSION)) _send('update-available', info);
+        else if (manual) _send('update-status', { type: 'up-to-date', version: CURRENT_VERSION });
+        return;
+      } catch (e) {
+        lastErr = e;
+        console.warn('[update] check attempt ' + a + ' via ' + src + ' failed: ' + e.message);
+      }
     }
+    if (a < 6) await new Promise(r => setTimeout(r, 1500 * a));
   }
-  if (manual) _send('update-status', { type: 'error', message: lastErr.message });
+  if (manual && lastErr) _send('update-status', { type: 'error', message: lastErr.message });
 }
 ipcMain.handle('check-for-updates', () => checkForUpdates(true));
 ipcMain.handle('install-update', async (_, { downloadUrl }) => {
@@ -1423,13 +1438,20 @@ ipcMain.handle('install-update', async (_, { downloadUrl }) => {
 
     let launched = false, launchErr = '';
     try {
+      // 3.2.7: the old spawn(..., {detached:true}) NEVER ran the helper on Windows - proven
+      // 2026-12-29 on the main rig: a detached powershell.exe child (DETACHED_PROCESS, no console)
+      // exits before running a line, and a non-detached one dies with BUU. update.log showed
+      // "helper launched OK" with no "helper: started" line, so every in-app update since 3.2.1
+      // downloaded, quit, and installed nothing. Fix: a short-lived launcher runs Start-Process,
+      // which creates the helper as an independent process in the user's session (verified to
+      // keep running after the parent exits). We WAIT for the launcher to confirm before quitting.
+      const launcherCmd = "Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','\"" + psEsc(helperPath) + "\"'); Write-Output 'BUU-HELPER-LAUNCHED'";
       launched = await new Promise((res) => {
-        const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', helperPath], { detached: true, stdio: 'ignore' });
-        let settled = false;
-        child.once('spawn', () => { if (settled) return; settled = true; try { child.unref(); } catch (e) {} res(true); });
-        child.once('error', (e) => { if (settled) return; settled = true; launchErr = e.message; res(false); });
-        // Backstop: neither event within 10s (shouldn't happen) — count it failed, don't hang.
-        setTimeout(() => { if (settled) return; settled = true; launchErr = 'no spawn/error event within 10s'; res(false); }, 10000);
+        execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', launcherCmd], { windowsHide: true, timeout: 30000 }, (err, out, serr) => {
+          if (!err && /BUU-HELPER-LAUNCHED/.test(String(out || ''))) return res(true);
+          launchErr = (err && err.message) || String(serr || '').trim() || 'launcher gave no confirmation';
+          res(false);
+        });
       });
     } catch (e) { launchErr = e.message; }
     if (!launched) {

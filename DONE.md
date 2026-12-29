@@ -3,6 +3,18 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.7 — 2026-12-29
+
+- **In-app update actually installs.** Since 3.2.1 the updater spawned its PowerShell helper
+  with `detached:true`; on Windows that child exits before running a line (non-detached dies
+  with BUU), so every in-app update downloaded, quit and installed nothing (update.log:
+  "helper launched OK", never "helper: started"). Now a short launcher uses Start-Process to
+  create the helper as an independent process and BUU waits for its confirmation. Verified on
+  the main rig: helper runs and survives the parent exiting.
+- **Update check survives the firewall.** It resets the first ~3-4 connections to a cold host;
+  the check now does up to 6 rounds with growing waits and falls back to api.github.com each
+  round. Sends a User-Agent. Version URL points at Matthew-Ruckman (account renamed).
+
 ## 3.2.6 — 2026-12-29
 
 - **PestPac login moved to WorkWave ID.** After the company key, PestPac (v2026.345) now
