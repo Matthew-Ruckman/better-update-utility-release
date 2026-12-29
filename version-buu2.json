@@ -1,6 +1,6 @@
 {
-  "version": "3.2.11",
-  "downloadUrl": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v3.2.11/BUU-2.0-Setup-3.2.11.exe",
-  "url": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v3.2.11/BUU-2.0-Setup-3.2.11.exe",
-  "notes": "Updater test release - no functional change."
+  "version": "3.2.12",
+  "downloadUrl": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v3.2.12/BUU-2.0-Setup-3.2.12.exe",
+  "url": "https://github.com/Matthew-Ruckman/better-update-utility-release/releases/download/v3.2.12/BUU-2.0-Setup-3.2.12.exe",
+  "notes": "PestPac sign-in fix (WorkWave-authorized). BUU closes for about a minute and reopens on its own."
 }
