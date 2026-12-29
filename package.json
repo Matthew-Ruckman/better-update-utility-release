@@ -1,6 +1,6 @@
 {
   "name": "buu-2b",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "BUU 2b ??? PestPac automation with elastic worker pool",
   "author": "Entomo Brands",
   "main": "src/main.js",

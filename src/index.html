@@ -1197,6 +1197,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       });
     }
     await loadProfiles();
+    await ensure2bProfile(); // BUU 2b: no credentials needed (you sign in by hand) - make sure a profile exists + is selected
     seedExampleSteps();
     // v1.2.8: initialize flow-meta UI. Default to per-row, populate dropdowns.
     setRunMode('per-row', true); // v3.0.2: boot sync, not a user edit
@@ -3081,7 +3082,7 @@ function applyPlatformUI(p){p=_normPlatform(p);document.getElementById('pPlatfor
 function setPlatform(p){p=_normPlatform(p);applyPlatformUI(p);const url=document.getElementById('pUrl');const cur=(url.value||'').trim();const isADefault=Object.values(_PLATFORM_URL).includes(cur);if(!cur||isADefault)url.value=_PLATFORM_URL[p];}
 function newProfile(){editingProfileId=null;document.getElementById('profileFormTitle').textContent='New profile';document.getElementById('pName').value='';document.getElementById('pUrl').value='https://login.pestpac.com/';document.getElementById('pCompanyKey').value='';document.getElementById('pUsername').value='';document.getElementById('pPassword').value='';applyPlatformUI('pestpac');document.getElementById('deleteProfileBtn').style.display='none';document.getElementById('profileForm').style.display='block';document.getElementById('pName').focus();}
 async function editProfile(id){editingProfileId=id;document.getElementById('profileFormTitle').textContent='Edit profile';const p=API.getProfile?await API.getProfile(id):profiles.find(x=>x.id===id);if(!p)return;document.getElementById('pName').value=p.name||'';document.getElementById('pUrl').value=p.loginUrl||'https://login.pestpac.com/';document.getElementById('pCompanyKey').value=p.companyKey||'';document.getElementById('pUsername').value=p.username||'';document.getElementById('pPassword').value=p.password||'';applyPlatformUI(p.platform||'pestpac');document.getElementById('deleteProfileBtn').style.display='';document.getElementById('profileForm').style.display='block';}
-async function saveProfile(){const platform=document.getElementById('pPlatform').value||'pestpac';const name=document.getElementById('pName').value.trim();if(!name){alert('Enter a profile name.');return;}const companyKey=document.getElementById('pCompanyKey').value.trim();if(platform==='pestpac'&&!companyKey){alert('Enter the company key.');return;}const username=document.getElementById('pUsername').value.trim();if(!username){alert('Enter the username.');return;}const password=document.getElementById('pPassword').value;if(!password){alert('Enter the password.');return;}const profile={id:editingProfileId||('p_'+Date.now()),name,platform,loginUrl:document.getElementById('pUrl').value.trim()||'https://login.pestpac.com/',companyKey,username,password};try{if(API.saveProfile)await API.saveProfile(profile);else{const i=profiles.findIndex(p=>p.id===profile.id);if(i>=0)profiles[i]=profile;else profiles.push(profile);}}catch(e){alert('Could not save profile: '+((e&&e.message)?e.message:e));return;}await loadProfiles();document.getElementById('profileForm').style.display='none';if(!activeProfileId)setActiveProfile(profile.id);}
+async function saveProfile(){const platform=document.getElementById('pPlatform').value||'pestpac';const name=document.getElementById('pName').value.trim();if(!name){alert('Enter a profile name.');return;}const companyKey=document.getElementById('pCompanyKey').value.trim();const username=document.getElementById('pUsername').value.trim();const password=document.getElementById('pPassword').value;/* BUU 2b: credentials are optional - you sign in to PestPac by hand, so a profile needs only a name. */const profile={id:editingProfileId||('p_'+Date.now()),name,platform,loginUrl:document.getElementById('pUrl').value.trim()||'https://login.pestpac.com/',companyKey,username,password};try{if(API.saveProfile)await API.saveProfile(profile);else{const i=profiles.findIndex(p=>p.id===profile.id);if(i>=0)profiles[i]=profile;else profiles.push(profile);}}catch(e){alert('Could not save profile: '+((e&&e.message)?e.message:e));return;}await loadProfiles();document.getElementById('profileForm').style.display='none';if(!activeProfileId)setActiveProfile(profile.id);}
 async function deleteProfile(){if(!editingProfileId)return;if(!confirm('Delete this profile?'))return;if(API.deleteProfile)await API.deleteProfile(editingProfileId);else profiles=profiles.filter(p=>p.id!==editingProfileId);if(activeProfileId===editingProfileId)activeProfileId=null;await loadProfiles();document.getElementById('profileForm').style.display='none';}
 function cancelProfile(){document.getElementById('profileForm').style.display='none';}
 
@@ -3428,8 +3429,24 @@ function stopLoginAlert(){ const b=document.getElementById('b2bLoginBanner'); if
 function lock2bControls(){
   try{
     _2bEnsureBanner();
-    ['poolStartWorkers','poolMaxWorkers'].forEach(id=>{ const el=document.getElementById(id); if(el){ el.value=1; el.min=1; el.max=1; el.disabled=true; el.title='BUU 2b runs one supervised session (locked to 1).'; }});
+    // 2b always runs exactly one supervised worker, so the whole scaling panel is meaningless.
+    // Hide each scaling row (a loaded flow may repaint their values, but hidden = not confusing).
+    ['poolMaxWorkers','poolStartWorkers','poolHwSlider','poolPpSlider','poolLicBuffer','poolLicInterval'].forEach(id=>{ const el=document.getElementById(id); if(el){ el.value=1; el.disabled=true; const row=el.closest('div'); if(row) row.style.display='none'; }});
+    const au=document.getElementById('poolAutoBtn'); if(au) au.style.display='none';
     const el=document.getElementById('poolElastic'); if(el){ el.checked=false; el.disabled=true; const lab=el.closest('label'); if(lab) lab.style.display='none'; }
+    // Replace the panel with one plain line so it's clear why it's empty.
+    const mw=document.getElementById('poolMaxWorkers'); const panel=mw && mw.closest('div') && mw.closest('div').parentElement;
+    if(panel && !document.getElementById('b2bWorkerNote')){ const n=document.createElement('div'); n.id='b2bWorkerNote'; n.style.cssText='font-size:11px;color:var(--t3);line-height:1.5;padding:2px 0'; n.textContent='Single supervised session \u2014 one browser window. You sign in; 2b alerts you when a login is needed.'; panel.insertBefore(n, panel.firstChild); }
+  }catch(e){}
+}
+// BUU 2b: you sign in by hand, so no login credentials are needed. Ensure a credential-less
+// "Manual sign-in" profile exists and is selected, so the run gate (which requires a profile)
+// is satisfied without you ever entering a password.
+async function ensure2bProfile(){
+  try{
+    const have=(profiles||[]).some(p=>p.id==='p_manual_2b');
+    if(!have && API.saveProfile){ await API.saveProfile({id:'p_manual_2b',name:'Manual sign-in',platform:'pestpac',loginUrl:'https://login.pestpac.com/',companyKey:'',username:'',password:''}); await loadProfiles(); }
+    if(!activeProfileId) setActiveProfile('p_manual_2b');
   }catch(e){}
 }
 function seedExampleSteps(){steps=[{id:nid++,type:'navigate',url:'{{URL}}',waitAfter:'load',open:false}];renderSteps();}
