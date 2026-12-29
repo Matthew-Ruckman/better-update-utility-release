@@ -1272,10 +1272,12 @@ async function coordLicenseScale(profileId, buffer, hwCap){
   let browser, loginOk = false;
   try {
     const { chromium } = require('playwright-core');
+    const { buuBrowserIdentity } = require('../engine/browser'); // ONE source for the browser's identity.
     browser = await chromium.launch({ headless: true, executablePath: chromiumExe, args: ['--disable-gpu','--disable-dev-shm-usage'] });
-    const _ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
-    // WorkWave (Joe, CSM) OK'd bypassing their automation check for this account, 2026-12-29 (note added to the account). Report navigator.webdriver as false so the Cognito sign-in check passes.
-    await _ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); });
+    // Browser identity (UA + client hints + webdriver=false) from engine/browser.js (ONE source).
+    const _id = buuBrowserIdentity(browser.version());
+    const _ctx = await browser.newContext({ userAgent: _id.userAgent, extraHTTPHeaders: _id.extraHTTPHeaders });
+    await _ctx.addInitScript(_id.initScript);
     const page = await _ctx.newPage();
     try {
       // Login via the shared canonical helper (drift-proof; platform-aware). NOTE: this

@@ -3,6 +3,24 @@
 Newest first. Started 2026-07-04; versions before 2.2.9 are summarized in
 `DESIGN-INDEX.md` and `docs/design/`.
 
+## 3.2.13 — 2026-12-29
+
+- **Browser identity centralized + made self-consistent.** The four separate browser-launch
+  sites (worker.js, coordinator.js, main.js x2) each had their own copy of the UA + the 3.2.12
+  webdriver tweak. Now there is ONE source, `src/engine/browser.js` (`buuBrowserIdentity`),
+  consumed exactly like `engine/login.js`: require()'d by the two main-process sites, spliced
+  via `${BROWSER_IDENTITY_SRC}` / `/*__BUU_INLINE BROWSER_IDENTITY_SRC__*/` into the pool-worker
+  and logout-sweeper templates. All four call `buuBrowserIdentity(browser.version())`.
+- **Fixes the self-contradiction WorkWave's Cognito check could see.** The UA no longer
+  hard-codes "Chrome/126" while the client hints said Chromium 147. The identity now derives
+  the major version from the REAL bundled Chromium at runtime (so it never drifts on a Chromium
+  upgrade) and makes UA, Sec-CH-UA headers, navigator.userAgentData and navigator.webdriver all
+  agree as one ordinary Chrome. Verified in BUU's Chromium: UA major == brand major, no
+  "Headless" token, webdriver=false. Keeps the real-Chrome UA that fixed Fieldwork's 403.
+- Validator `_validate-pool-worker.js` taught the new marker (it keeps its own marker map — on
+  the backlog to de-duplicate). Still WorkWave-authorized (Joe, CSM; email on file). May still
+  be insufficient if Cognito scores other signals — verify a real login.
+
 ## 3.2.12 — 2026-12-29
 
 - **WorkWave-authorized automation-check bypass.** PestPac's WorkWave ID sign-in (Amazon

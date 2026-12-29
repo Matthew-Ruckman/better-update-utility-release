@@ -7,7 +7,7 @@ const { execFile, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 
-const CURRENT_VERSION = '3.2.12';
+const CURRENT_VERSION = '3.2.13';
 const SERVICE_NAME = 'BUU2';
 // v2.0.0: BUU 2.0 is a SEPARATE installed app from BUU Legacy. It must not share data with
 // Legacy — different credentials store, checkpoints, logs, config. We force a distinct
@@ -397,11 +397,13 @@ ipcMain.handle('get-worker-caps', async () => {
 // v2.2.2 dual-copy + hand-sync rule is dead). File is read VERBATIM for template
 // interpolation and require()'d for main-process use; alias preserves call sites.
 const LOGIN_TO_PESTPAC_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'login.js'), 'utf8');
+const BROWSER_IDENTITY_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'browser.js'), 'utf8'); // ONE source for the browser's identity; spliced into child templates + require()'d below.
 const LOCATE_STACK_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'locate.js'), 'utf8');
 const TOKENS_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'tokens.js'), 'utf8'); // R2: THE token module (resolveToken/stampVal/buuSystemToken)
 const ROWS_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'rows.js'), 'utf8'); // R6: THE rows module (buuLoadRows/buuCountRows/buuReadHeaders)
 const STEPS_SRC = fs.readFileSync(path.join(__dirname, 'engine', 'steps.js'), 'utf8');
 const { loginToPestPac: loginToPestPacInPage, logoutFromPestPac: logoutFromPestPacInPage, logoutFrom: logoutFromInPage, readLicensePage: readLicensePageInPage } = require('./engine/login');
+const { buuBrowserIdentity } = require('./engine/browser'); // ONE source for the browser's identity (UA + client hints + webdriver).
 const mailer = require('./mailer'); // 3.x: MS Graph run-notification email (config in the vault)
 
 // 3.x EMAIL CONFIG IPC — status/save/test for the Settings panel. Secrets go to the Windows
@@ -587,9 +589,10 @@ ipcMain.handle('check-license-cap', async (_, { profileId, buffer }) => {
   try {
     const { chromium } = require('playwright-core');
     browser = await chromium.launch({ headless: true, executablePath: chromiumExe, args: ['--disable-gpu','--disable-dev-shm-usage'] });
-    const _ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
-    // WorkWave (Joe, CSM) OK'd bypassing their automation check for this account, 2026-12-29 (note added to the account). Report navigator.webdriver as false so the Cognito sign-in check passes.
-    await _ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); });
+    // Browser identity (UA + client hints + webdriver=false) from engine/browser.js (ONE source).
+    const _id = buuBrowserIdentity(browser.version());
+    const _ctx = await browser.newContext({ userAgent: _id.userAgent, extraHTTPHeaders: _id.extraHTTPHeaders });
+    await _ctx.addInitScript(_id.initScript);
     const page = await _ctx.newPage();
     // v2.2.2: login via the shared canonical helper. Behavior identical to the inline
     // sequence this replaces, including the v2.1.1a MUI-backdrop wait and force-click
@@ -1098,7 +1101,7 @@ function resolveOnceFlowByName(name) { const r = resolveFlowByName(name); return
 // locators, find-by-text, retry). Each processed row is reported via {type:'row-result'}.
 // ════════════════════════════════════════════════════════════════════════════
 
-const __POOL_INLINE_SRC = { REQUIRE_FN_SRC, LOGIN_TO_PESTPAC_SRC, LOCATE_STACK_SRC, TOKENS_SRC, ROWS_SRC, STEPS_SRC, PROBE_NETWORK_FN_SRC, WAIT_FOR_NETWORK_FN_SRC, CLASSIFY_ERROR_FN_SRC, CLASSIFY_PHASE_FN_SRC };
+const __POOL_INLINE_SRC = { REQUIRE_FN_SRC, LOGIN_TO_PESTPAC_SRC, BROWSER_IDENTITY_SRC, LOCATE_STACK_SRC, TOKENS_SRC, ROWS_SRC, STEPS_SRC, PROBE_NETWORK_FN_SRC, WAIT_FOR_NETWORK_FN_SRC, CLASSIFY_ERROR_FN_SRC, CLASSIFY_PHASE_FN_SRC };
 function buildPoolWorker(cfg){
   const {
     flowSteps, setupSteps = [], teardownSteps = [], spreadsheetPath, logPath,
@@ -1183,6 +1186,8 @@ async function runStep(page, step, creds){
 }
 // v2.2.2: shared canonical login (was a copy of the hardened sequence; now sourced from LOGIN_TO_PESTPAC_SRC).
 ${LOGIN_TO_PESTPAC_SRC}
+// Browser identity (UA + client hints + navigator.webdriver) — ONE source, engine/browser.js.
+${BROWSER_IDENTITY_SRC}
 
 // Count + log out every BUU session on the License Manager page. Returns {before, after, loggedOut}.
 async function sweepOnce(page){
@@ -1212,9 +1217,9 @@ async function sweepOnce(page){
 async function main(){
   const creds=dec(fs.readFileSync(CRED_PATH,'utf8'))[0]||{};
   const browser = await chromium.launch({ headless:true, executablePath:CHROMIUM_EXE, args:['--disable-gpu','--disable-dev-shm-usage'] });
-  const _ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
-  // WorkWave (Joe, CSM) OK'd bypassing their automation check for this account, 2026-12-29 (note added to the account). Report navigator.webdriver as false so the Cognito sign-in check passes.
-  await _ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); });
+  const _id = buuBrowserIdentity(browser.version());
+  const _ctx = await browser.newContext({ userAgent: _id.userAgent, extraHTTPHeaders: _id.extraHTTPHeaders });
+  await _ctx.addInitScript(_id.initScript);
   const page = await _ctx.newPage();
   page.on('dialog', async d=>{ try{ await d.accept(); }catch(_){} });
   emit({type:'sweep-login'});

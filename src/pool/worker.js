@@ -228,6 +228,10 @@ function flush(){
 /*__BUU_INLINE LOGIN_TO_PESTPAC_SRC__*/
 
 
+// Browser identity (UA + client hints + navigator.webdriver) — ONE source, engine/browser.js.
+/*__BUU_INLINE BROWSER_IDENTITY_SRC__*/
+
+
 // v2.2.2 (Session 2A): selector helpers via canonical constants (see main.js top).
 // Phase 2: locator + find-by-text stack now lives in src/engine/locate.js
 
@@ -502,13 +506,11 @@ async function main(){
   // stays headless for performance (a normal pool run with 10 workers can't open 10 windows).
   const _isStepMode = (START_MODE === 'step' || START_MODE === 'step-row');
   const browser = await chromium.launch({ headless: !_isStepMode, executablePath:CHROMIUM_EXE, args:['--disable-gpu','--disable-dev-shm-usage','--disable-background-timer-throttling'] });
-  // 3.2.5: real-Chrome UA on every context. Headless Chromium's default UA says
-  // "HeadlessChrome", and on 08/04 Fieldwork's server began 403-ing that UA outright -
-  // the worker then sat on a bare "403 Forbidden" page and login died waiting for #email.
-  // A normal UA gets the real sign-in page. Harmless for PestPac/Frankware.
-  const _ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
-// WorkWave (Joe, CSM) OK'd bypassing their automation check for this account, 2026-12-29 (note added to the account). Report navigator.webdriver as false so the Cognito sign-in check passes.
-  await _ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); });
+  // Identity (real-Chrome UA matching the bundled Chromium + client hints + webdriver=false)
+  // from engine/browser.js (ONE source). Also keeps the real UA that fixed Fieldwork's 403.
+  const _id = buuBrowserIdentity(browser.version());
+  const _ctx = await browser.newContext({ userAgent: _id.userAgent, extraHTTPHeaders: _id.extraHTTPHeaders });
+  await _ctx.addInitScript(_id.initScript);
   const page = await _ctx.newPage();
 
   // 3.2.1: page-crash / dead-browser signatures. A crashed renderer can NEVER navigate again,

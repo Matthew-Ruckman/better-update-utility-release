@@ -20,6 +20,9 @@ function constValue(name) {
 const inline = {
   REQUIRE_FN_SRC: constValue('REQUIRE_FN_SRC'),
   LOGIN_TO_PESTPAC_SRC: fs.readFileSync(path.join(root, 'src', 'engine', 'login.js'), 'utf8'),
+  // 3.2.13: worker also splices engine/browser.js (BROWSER_IDENTITY_SRC) — the ONE source for
+  // the browser's identity. main.js __POOL_INLINE_SRC has it; keep this validator in step.
+  BROWSER_IDENTITY_SRC: fs.readFileSync(path.join(root, 'src', 'engine', 'browser.js'), 'utf8'),
   LOCATE_STACK_SRC: fs.readFileSync(path.join(root, 'src', 'engine', 'locate.js'), 'utf8'),
   // 3.2.4: the 3.2.x worker splices two more engine modules the validator never learned —
   // tokens.js (TOKENS_SRC) and rows.js (ROWS_SRC). Missing entries made the validator FAIL
